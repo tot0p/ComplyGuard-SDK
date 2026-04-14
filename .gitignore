@@ -1,0 +1,13 @@
+# Go build cache and test artifacts
+*.test
+*.prof
+/vendor/
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
