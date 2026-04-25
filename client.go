@@ -77,7 +77,129 @@ func (c *Client) Heartbeat(ctx context.Context, req *HeartbeatRequest) (*Heartbe
 	return &resp, nil
 }
 
+// FetchPolicies retrieves all active scan policies from the backend.
+// Requires SetAccessToken to have been called with a valid access token.
+// Returns a 401 APIError when the token is expired — call Login to renew.
+func (c *Client) FetchPolicies(ctx context.Context) (*AgentPoliciesResponse, error) {
+	var resp AgentPoliciesResponse
+	if err := c.get(ctx, "/api/v1/agents/policies", &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// FetchNextScanJob polls for the next pending scan job for this agent.
+// Returns (nil, nil) when no job is currently queued.
+func (c *Client) FetchNextScanJob(ctx context.Context) (*ScanJobOrderResponse, error) {
+	var resp ScanJobOrderResponse
+	if err := c.get(ctx, "/api/v1/agents/scan-jobs/next", &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// ReportProgress sends an incremental progress update for a running scan job.
+func (c *Client) ReportProgress(ctx context.Context, jobID uint, update *ProgressUpdate) error {
+	path := fmt.Sprintf("/api/v1/agents/scan-jobs/%d/progress", jobID)
+	var out struct{}
+	return c.post(ctx, path, update, &out, true)
+}
+
+// ReportFinal sends the final report for a completed or failed scan job.
+func (c *Client) ReportFinal(ctx context.Context, jobID uint, report *FinalReport) error {
+	path := fmt.Sprintf("/api/v1/agents/scan-jobs/%d/report", jobID)
+	var out struct{}
+	return c.post(ctx, path, report, &out, true)
+}
+
+// FetchAutoScanConfig retrieves the global auto-scan schedule configuration.
+func (c *Client) FetchAutoScanConfig(ctx context.Context) (*AutoScanConfig, error) {
+	var resp AutoScanConfig
+	if err := c.get(ctx, "/api/v1/agents/auto-scan/config", &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// CreateAutoJob asks the backend to create a self-initiated scan job for this agent
+// and returns the order immediately (no poll required).
+func (c *Client) CreateAutoJob(ctx context.Context, policyID uint, scanType string) (*ScanJobOrderResponse, error) {
+	body := struct {
+		PolicyID uint   `json:"policy_id"`
+		ScanType string `json:"scan_type"`
+	}{PolicyID: policyID, ScanType: scanType}
+	var resp ScanJobOrderResponse
+	if err := c.post(ctx, "/api/v1/agents/scan-jobs/self", body, &resp, true); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// ReportInventoryBatch sends a batch of scanned inventory items to the backend.
+// Items are sent in chunks of 200 to keep individual request sizes manageable.
+func (c *Client) ReportInventoryBatch(ctx context.Context, jobID uint, items []InventoryItem) error {
+	const chunkSize = 200
+	for i := 0; i < len(items); i += chunkSize {
+		end := i + chunkSize
+		if end > len(items) {
+			end = len(items)
+		}
+		body := struct {
+			Items []InventoryItem `json:"items"`
+		}{Items: items[i:end]}
+		path := fmt.Sprintf("/api/v1/agents/scan-jobs/%d/inventory", jobID)
+		var out struct{}
+		if err := c.post(ctx, path, body, &out, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // --- internal ---------------------------------------------------------------
+
+func (c *Client) get(ctx context.Context, path string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("agentsdk build request: %w", err)
+	}
+
+	tok := c.getAccessToken()
+	if tok == "" {
+		return fmt.Errorf("agentsdk: access token not set — call SetAccessToken first")
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("agentsdk request %s: %w", path, err)
+	}
+	defer resp.Body.Close()
+
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("agentsdk read body: %w", err)
+	}
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var apiErr struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(raw, &apiErr)
+		msg := apiErr.Error
+		if msg == "" {
+			msg = http.StatusText(resp.StatusCode)
+		}
+		return &APIError{StatusCode: resp.StatusCode, Message: msg}
+	}
+
+	if len(raw) > 0 && out != nil {
+		if err := json.Unmarshal(raw, out); err != nil {
+			return fmt.Errorf("agentsdk decode response: %w", err)
+		}
+	}
+	return nil
+}
 
 func (c *Client) post(ctx context.Context, path string, body, out any, withAuth bool) error {
 	b, err := json.Marshal(body)
@@ -122,8 +244,10 @@ func (c *Client) post(ctx context.Context, path string, body, out any, withAuth 
 		return &APIError{StatusCode: resp.StatusCode, Message: msg}
 	}
 
-	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("agentsdk decode response: %w", err)
+	if len(raw) > 0 && out != nil {
+		if err := json.Unmarshal(raw, out); err != nil {
+			return fmt.Errorf("agentsdk decode response: %w", err)
+		}
 	}
 	return nil
 }
