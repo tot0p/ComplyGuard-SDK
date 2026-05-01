@@ -48,7 +48,7 @@ func TestCreateAutoJob_EmptyPolicyIDs(t *testing.T) {
 			t.Fatalf("decode body: %v", err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(ScanJobOrderResponse{NoJob: false, JobID: 1, ScanType: "full"})
+		_ = json.NewEncoder(w).Encode(ScanJobOrderResponse{NoJob: false, JobID: 1, ScanType: "full"})
 	}))
 	defer srv.Close()
 
@@ -75,9 +75,9 @@ func TestCreateAutoJob_WithPolicyIDs(t *testing.T) {
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&received)
+		_ = json.NewDecoder(r.Body).Decode(&received)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(ScanJobOrderResponse{NoJob: false, JobID: 42, ScanType: "quick"})
+		_ = json.NewEncoder(w).Encode(ScanJobOrderResponse{NoJob: false, JobID: 42, ScanType: "quick"})
 	}))
 	defer srv.Close()
 
@@ -99,15 +99,15 @@ func TestCreateAutoJob_NilBecomesEmpty(t *testing.T) {
 		PolicyIDs []uint `json:"policy_ids"`
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&received)
+		_ = json.NewDecoder(r.Body).Decode(&received)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(ScanJobOrderResponse{})
+		_ = json.NewEncoder(w).Encode(ScanJobOrderResponse{})
 	}))
 	defer srv.Close()
 
 	c := newTestClient(srv.URL)
 	// Pass nil — should be normalised to empty slice before sending.
-	c.CreateAutoJob(context.Background(), nil, "full")
+	_, _ = c.CreateAutoJob(context.Background(), nil, "full")
 	if received.PolicyIDs == nil {
 		t.Error("nil policyIDs should be sent as empty array, not JSON null")
 	}
@@ -116,7 +116,7 @@ func TestCreateAutoJob_NilBecomesEmpty(t *testing.T) {
 func TestCreateAutoJob_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte(`{"error":"internal error"}`))
+		_, _ = w.Write([]byte(`{"error":"internal error"}`))
 	}))
 	defer srv.Close()
 

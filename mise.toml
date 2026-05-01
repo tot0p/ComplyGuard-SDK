@@ -15,11 +15,7 @@ run = "go build ./..."
 
 [tasks.install-hooks]
 description = "Install pre-commit git hook"
-run = [
-  "cp scripts/pre-commit .git/hooks/pre-commit",
-  "chmod +x .git/hooks/pre-commit",
-  "echo 'pre-commit hook installed'",
-]
+run = "powershell -Command \"Copy-Item scripts/pre-commit .git/hooks/pre-commit -Force; Write-Host 'pre-commit hook installed'\""
 
 [tasks.ci]
 description = "Run lint + tests (same as CI pipeline)"
