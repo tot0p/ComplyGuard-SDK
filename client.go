@@ -123,11 +123,15 @@ func (c *Client) FetchAutoScanConfig(ctx context.Context) (*AutoScanConfig, erro
 
 // CreateAutoJob asks the backend to create a self-initiated scan job for this agent
 // and returns the order immediately (no poll required).
-func (c *Client) CreateAutoJob(ctx context.Context, policyID uint, scanType string) (*ScanJobOrderResponse, error) {
+// An empty policyIDs slice means the backend will use all currently active policies.
+func (c *Client) CreateAutoJob(ctx context.Context, policyIDs []uint, scanType string) (*ScanJobOrderResponse, error) {
+	if policyIDs == nil {
+		policyIDs = []uint{}
+	}
 	body := struct {
-		PolicyID uint   `json:"policy_id"`
-		ScanType string `json:"scan_type"`
-	}{PolicyID: policyID, ScanType: scanType}
+		PolicyIDs []uint `json:"policy_ids"`
+		ScanType  string `json:"scan_type"`
+	}{PolicyIDs: policyIDs, ScanType: scanType}
 	var resp ScanJobOrderResponse
 	if err := c.post(ctx, "/api/v1/agents/scan-jobs/self", body, &resp, true); err != nil {
 		return nil, err
