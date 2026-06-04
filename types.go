@@ -1,5 +1,7 @@
 package agentsdk
 
+import "time"
+
 // RegisterRequest is the payload sent by a new agent on its very first startup.
 type RegisterRequest struct {
 	EnrollmentKey string `json:"enrollment_key"`
@@ -117,10 +119,12 @@ type FinalReport struct {
 
 // AutoScanConfig is the global scheduled-scan configuration fetched from the backend.
 type AutoScanConfig struct {
-	Enabled         bool   `json:"enabled"`
-	IntervalSeconds int    `json:"interval_seconds"`
-	PolicyID        *uint  `json:"policy_id"`
-	ScanType        string `json:"scan_type"`
+	Enabled         bool       `json:"enabled"`
+	IntervalSeconds int        `json:"interval_seconds"`
+	PolicyIDs       []uint     `json:"policy_ids"`
+	ScanType        string     `json:"scan_type"`
+	LastAutoScanAt  *time.Time `json:"last_auto_scan_at"`
+	NextAutoScanAt  *time.Time `json:"next_auto_scan_at"`
 }
 
 // ─── Inventory types ──────────────────────────────────────────────────────────
