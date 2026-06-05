@@ -118,32 +118,6 @@ func (c *Client) ReportFinal(ctx context.Context, jobID uint, report *FinalRepor
 	return c.post(ctx, path, report, nil, true)
 }
 
-// FetchAutoScanConfig retrieves the global auto-scan schedule configuration.
-func (c *Client) FetchAutoScanConfig(ctx context.Context) (*AutoScanConfig, error) {
-	var resp AutoScanConfig
-	if err := c.get(ctx, "/api/v1/agents/auto-scan/config", &resp); err != nil {
-		return nil, err
-	}
-	return &resp, nil
-}
-
-// CreateAutoJob asks the backend to create a self-initiated scan job for this agent.
-// An empty policyIDs slice means the backend will use all currently active policies.
-func (c *Client) CreateAutoJob(ctx context.Context, policyIDs []uint, scanType string) (*ScanJobOrderResponse, error) {
-	if policyIDs == nil {
-		policyIDs = []uint{}
-	}
-	body := struct {
-		PolicyIDs []uint `json:"policy_ids"`
-		ScanType  string `json:"scan_type"`
-	}{PolicyIDs: policyIDs, ScanType: scanType}
-	var resp ScanJobOrderResponse
-	if err := c.post(ctx, "/api/v1/agents/scan-jobs/self", body, &resp, true); err != nil {
-		return nil, err
-	}
-	return &resp, nil
-}
-
 // ReportInventoryBatch sends a batch of scanned inventory items to the backend.
 // Items are sent in chunks of inventoryChunkSize to keep individual request sizes manageable.
 func (c *Client) ReportInventoryBatch(ctx context.Context, jobID uint, items []InventoryItem) error {
