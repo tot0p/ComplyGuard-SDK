@@ -52,7 +52,7 @@ type AgentPolicyRule struct {
 	Name             string  `json:"name"`
 	Type             string  `json:"type"`              // "builtin" | "regex"
 	Pattern          *string `json:"pattern,omitempty"` // non-nil for regex rules
-	SeverityOverride *string `json:"severity_override,omitempty"`
+	Severity string `json:"severity"`
 }
 
 // AgentPolicy is the compact, agent-facing representation of a scan policy.
@@ -60,7 +60,6 @@ type AgentPolicyRule struct {
 type AgentPolicy struct {
 	ID               uint              `json:"id"`
 	Name             string            `json:"name"`
-	Severity         string            `json:"severity"`
 	MaxFileSizeBytes *int64            `json:"max_file_size_bytes,omitempty"`
 	Extensions       []string          `json:"extensions"`
 	IncludePaths     []string          `json:"include_paths"`
