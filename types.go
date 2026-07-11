@@ -55,16 +55,27 @@ type AgentPolicyRule struct {
 	Severity string `json:"severity"`
 }
 
+// AgentPolicyCondition is a `when` clause evaluated by the agent on file
+// metadata before scanning. All conditions of a policy must hold (logical AND).
+// Currently produced only by agent-local CGPL policies.
+type AgentPolicyCondition struct {
+	Field string `json:"field"`           // "size" | "owner" | "extension"
+	Op    string `json:"op"`              // "==" | "!=" | ">" | ">=" | "<" | "<="
+	Value string `json:"value,omitempty"` // owner/extension comparand
+	Bytes int64  `json:"bytes,omitempty"` // size comparand in bytes
+}
+
 // AgentPolicy is the compact, agent-facing representation of a scan policy.
 // Only enabled policies and their enabled rules are included.
 type AgentPolicy struct {
-	ID               uint              `json:"id"`
-	Name             string            `json:"name"`
-	MaxFileSizeBytes *int64            `json:"max_file_size_bytes,omitempty"`
-	Extensions       []string          `json:"extensions"`
-	IncludePaths     []string          `json:"include_paths"`
-	ExcludePaths     []string          `json:"exclude_paths"`
-	Rules            []AgentPolicyRule `json:"rules"`
+	ID               uint                   `json:"id"`
+	Name             string                 `json:"name"`
+	MaxFileSizeBytes *int64                 `json:"max_file_size_bytes,omitempty"`
+	Extensions       []string               `json:"extensions"`
+	IncludePaths     []string               `json:"include_paths"`
+	ExcludePaths     []string               `json:"exclude_paths"`
+	Rules            []AgentPolicyRule      `json:"rules"`
+	Conditions       []AgentPolicyCondition `json:"conditions,omitempty"`
 }
 
 // AgentPoliciesResponse is returned by GET /api/v1/agents/policies.
