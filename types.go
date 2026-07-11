@@ -104,6 +104,11 @@ type ProgressUpdate struct {
 }
 
 // AlertItem is a single detected finding in the final report.
+//
+// The DocumentClass…Confidence fields carry the file's NLP enrichment context
+// (see EnrichmentResult agent-side). They are per-file metadata copied onto
+// every finding of that file; the backend uses them to derive the effective
+// severity and to build the finding's GDPR detail. All are optional.
 type AlertItem struct {
 	FilePath string `json:"file_path"`
 	RuleName string `json:"rule_name"`
@@ -111,6 +116,13 @@ type AlertItem struct {
 	Severity string `json:"severity"`
 	Line     int    `json:"line"`
 	Match    string `json:"match"`
+
+	// NLP enrichment context (optional, per-file).
+	DocumentClass       string   `json:"document_class,omitempty"`
+	SensitivityScore    float64  `json:"sensitivity_score,omitempty"`
+	NlpCategories       []string `json:"nlp_categories,omitempty"`
+	FalsePositiveLikely bool     `json:"false_positive_likely,omitempty"`
+	Confidence          float64  `json:"confidence,omitempty"`
 }
 
 // FinalReport is sent by the agent at the end of a scan.
