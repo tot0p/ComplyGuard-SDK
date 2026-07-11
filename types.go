@@ -49,10 +49,10 @@ type HeartbeatResponse struct {
 
 // AgentPolicyRule is a single detection rule inside an AgentPolicy.
 type AgentPolicyRule struct {
-	Name             string  `json:"name"`
-	Type             string  `json:"type"`              // "builtin" | "regex"
-	Pattern          *string `json:"pattern,omitempty"` // non-nil for regex rules
-	Severity string `json:"severity"`
+	Name     string  `json:"name"`
+	Type     string  `json:"type"`              // "builtin" | "regex"
+	Pattern  *string `json:"pattern,omitempty"` // non-nil for regex rules
+	Severity string  `json:"severity"`
 }
 
 // AgentPolicyCondition is a `when` clause evaluated by the agent on file

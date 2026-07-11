@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	defaultTimeout        = 30 * time.Second
-	inventoryChunkSize    = 200
+	defaultTimeout     = 30 * time.Second
+	inventoryChunkSize = 200
 )
 
 // Client is an HTTP client for the ComplyGuard agent API.
