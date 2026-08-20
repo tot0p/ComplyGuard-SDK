@@ -1,0 +1,9 @@
+# Surveillance automatisée des dépendances.
+# Le SDK ne dépend que de la bibliothèque standard Go : seul l'écosystème
+# des actions GitHub est à surveiller ici.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
