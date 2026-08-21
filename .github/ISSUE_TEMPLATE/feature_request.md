@@ -1,21 +1,16 @@
 ---
-name: Demande d'évolution
-about: Proposer une amélioration ou une nouvelle fonctionnalité
+name: Feature request
+about: Suggest an improvement or a new capability
 title: '[FEAT] '
 labels: enhancement
 ---
 
-## Besoin
+## Problem
 
-<!-- Quel problème cette évolution résout-elle ? Pour quel profil
-     (admin conformité, utilisateur final, exploitation) ? -->
+<!-- What does this solve, and for whom? -->
 
-## Solution proposée
+## Proposed solution
 
-<!-- Comportement attendu. Maquette ou exemple de policy CGPL bienvenus. -->
+<!-- Expected behaviour. A code sample of the API you would like is welcome. -->
 
-## Alternatives envisagées
-
-## Composant concerné
-
-<!-- agent / API / panel / SDK / DSL / CLI / desktop / dev-env / doc -->
+## Alternatives considered

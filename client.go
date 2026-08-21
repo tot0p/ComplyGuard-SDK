@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -27,7 +28,8 @@ type Client struct {
 	accessToken string
 }
 
-// NewClient creates a Client targeting the given base URL (e.g. "https://api.example.com").
+// NewClient returns a Client targeting the given base URL, for example
+// "https://api.example.com".
 func NewClient(baseURL string) *Client {
 	return &Client{
 		baseURL:    strings.TrimRight(baseURL, "/"),
@@ -35,7 +37,7 @@ func NewClient(baseURL string) *Client {
 	}
 }
 
-// SetAccessToken stores the Bearer token used for authenticated requests.
+// SetAccessToken stores the bearer token used for authenticated requests.
 // Safe to call concurrently.
 func (c *Client) SetAccessToken(token string) {
 	c.mu.Lock()
@@ -49,15 +51,15 @@ func (c *Client) getAccessToken() string {
 	return c.accessToken
 }
 
-// IsUnauthorized reports whether err is a 401 APIError.
-// Use this to detect expired tokens and trigger a Login renewal.
+// IsUnauthorized reports whether err is a 401 APIError, which means the access
+// token expired and Login should be called again.
 func IsUnauthorized(err error) bool {
 	var apiErr *APIError
-	return err != nil && isAPIErrorWithStatus(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized
 }
 
-// Register sends a registration request for a new agent.
-// Returns a 409 APIError when the machine is already registered — call Login instead.
+// Register enrolls a new agent. A 409 APIError means the machine is already
+// registered, so call Login instead.
 func (c *Client) Register(ctx context.Context, req *RegisterRequest) (*RegisterResponse, error) {
 	var resp RegisterResponse
 	if err := c.post(ctx, "/api/v1/agents/register", req, &resp, false); err != nil {
@@ -77,7 +79,6 @@ func (c *Client) Login(ctx context.Context, req *LoginRequest) (*LoginResponse, 
 }
 
 // Heartbeat sends an authenticated status ping.
-// Returns a 401 APIError when the token is expired — call Login to renew.
 func (c *Client) Heartbeat(ctx context.Context, req *HeartbeatRequest) (*HeartbeatResponse, error) {
 	var resp HeartbeatResponse
 	if err := c.post(ctx, "/api/v1/agents/heartbeat", req, &resp, true); err != nil {
@@ -86,8 +87,7 @@ func (c *Client) Heartbeat(ctx context.Context, req *HeartbeatRequest) (*Heartbe
 	return &resp, nil
 }
 
-// FetchPolicies retrieves all active scan policies from the backend.
-// Returns a 401 APIError when the token is expired — call Login to renew.
+// FetchPolicies returns every active scan policy for this agent.
 func (c *Client) FetchPolicies(ctx context.Context) (*AgentPoliciesResponse, error) {
 	var resp AgentPoliciesResponse
 	if err := c.get(ctx, "/api/v1/agents/policies", &resp); err != nil {
@@ -97,7 +97,7 @@ func (c *Client) FetchPolicies(ctx context.Context) (*AgentPoliciesResponse, err
 }
 
 // FetchNextScanJob polls for the next pending scan job for this agent.
-// When no job is queued, returns a response with NoJob == true.
+// The response has NoJob set to true when the queue is empty.
 func (c *Client) FetchNextScanJob(ctx context.Context) (*ScanJobOrderResponse, error) {
 	var resp ScanJobOrderResponse
 	if err := c.get(ctx, "/api/v1/agents/scan-jobs/next", &resp); err != nil {
@@ -112,21 +112,18 @@ func (c *Client) ReportProgress(ctx context.Context, jobID uint, update *Progres
 	return c.post(ctx, path, update, nil, true)
 }
 
-// ReportFinal sends the final report for a completed or failed scan job.
+// ReportFinal sends the final report of a completed or failed scan job.
 func (c *Client) ReportFinal(ctx context.Context, jobID uint, report *FinalReport) error {
 	path := fmt.Sprintf("/api/v1/agents/scan-jobs/%d/report", jobID)
 	return c.post(ctx, path, report, nil, true)
 }
 
-// ReportInventoryBatch sends a batch of scanned inventory items to the backend.
-// Items are sent in chunks of inventoryChunkSize to keep individual request sizes manageable.
+// ReportInventoryBatch uploads scanned inventory items, in chunks, to keep
+// request bodies small.
 func (c *Client) ReportInventoryBatch(ctx context.Context, jobID uint, items []InventoryItem) error {
 	path := fmt.Sprintf("/api/v1/agents/scan-jobs/%d/inventory", jobID)
 	for i := 0; i < len(items); i += inventoryChunkSize {
-		end := i + inventoryChunkSize
-		if end > len(items) {
-			end = len(items)
-		}
+		end := min(i+inventoryChunkSize, len(items))
 		body := struct {
 			Items []InventoryItem `json:"items"`
 		}{Items: items[i:end]}
@@ -137,12 +134,12 @@ func (c *Client) ReportInventoryBatch(ctx context.Context, jobID uint, items []I
 	return nil
 }
 
-// ─── internal ─────────────────────────────────────────────────────────────────
+var errNoToken = errors.New("agentsdk: no access token, call SetAccessToken first")
 
 func (c *Client) get(ctx context.Context, path string, out any) error {
 	tok := c.getAccessToken()
 	if tok == "" {
-		return fmt.Errorf("agentsdk: access token not set — call SetAccessToken first")
+		return errNoToken
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
@@ -165,15 +162,15 @@ func (c *Client) post(ctx context.Context, path string, body, out any, withAuth 
 	if withAuth {
 		tok := c.getAccessToken()
 		if tok == "" {
-			return fmt.Errorf("agentsdk: access token not set — call SetAccessToken first")
+			return errNoToken
 		}
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	return c.doRequest(req, path, out)
 }
 
-// doRequest executes req, checks the status, and decodes the response into out.
-// out may be nil when the caller does not need the response body.
+// doRequest runs req, turns a non-2xx status into an APIError, and decodes the
+// body into out. out may be nil when the caller ignores the response.
 func (c *Client) doRequest(req *http.Request, path string, out any) error {
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -204,12 +201,4 @@ func (c *Client) doRequest(req *http.Request, path string, out any) error {
 		}
 	}
 	return nil
-}
-
-func isAPIErrorWithStatus(err error, target **APIError) bool {
-	if e, ok := err.(*APIError); ok {
-		*target = e
-		return true
-	}
-	return false
 }

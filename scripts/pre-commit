@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "▶ golangci-lint..."
-golangci-lint run ./... || { echo "✗ lint failed"; exit 1; }
+echo "> golangci-lint..."
+golangci-lint run ./... || { echo "lint failed"; exit 1; }
 
-echo "▶ go test..."
-go test ./... || { echo "✗ tests failed"; exit 1; }
+echo "> go test..."
+go test ./... || { echo "tests failed"; exit 1; }
 
-echo "✓ all checks passed"
+echo "all checks passed"

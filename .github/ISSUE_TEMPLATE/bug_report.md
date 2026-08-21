@@ -1,44 +1,36 @@
 ---
-name: Rapport de bogue
-about: Signaler une anomalie — les champs suivent le registre de plan-correction-bogues.md (ComplyGuard-DOC)
+name: Bug report
+about: Report a defect in the SDK
 title: '[BUG] '
 labels: bug
 ---
 
-## Symptôme
+## Symptom
 
-<!-- Comportement observé, message d'erreur exact le cas échéant. -->
+<!-- What happened, with the exact error message if there is one. -->
 
-## Type
+## Severity
 
-<!-- Fonctionnel / Régression / Sécurité / Performance / UX / Dette -->
+<!-- P1: core functionality broken, security flaw, data loss
+     P2: degraded functionality, workaround available
+     P3: cosmetic, ergonomics, technical debt -->
 
-## Sévérité proposée
-
-<!-- P1 (fonctionnalité cœur cassée, faille de sécurité, perte de données)
-     P2 (fonctionnalité dégradée, contournement possible)
-     P3 (cosmétique, confort, dette technique) -->
-
-## Composant
-
-<!-- agent / API / panel / SDK / DSL / CLI / desktop / dev-env / doc -->
-
-## Reproduction
+## Steps to reproduce
 
 1.
 2.
 3.
 
-**Attendu :**
+Expected:
 
-**Obtenu :**
+Actual:
 
-## Environnement
+## Environment
 
-- Version (tag ou commit) :
-- OS :
-- Mode de déploiement : <!-- Docker Compose / bare-metal / service Windows -->
+- SDK version (tag or commit):
+- Go version:
+- OS:
 
-## Contexte supplémentaire
+## Additional context
 
-<!-- Logs (anonymisés — aucun token ni secret), captures, policy CGPL concernée… -->
+<!-- Logs with tokens and secrets removed, minimal reproducer. -->

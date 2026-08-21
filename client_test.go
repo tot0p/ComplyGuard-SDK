@@ -2,8 +2,6 @@ package agentsdk
 
 import "testing"
 
-// --- NewClient / SetAccessToken ---------------------------------------------
-
 func TestNewClient_StripTrailingSlash(t *testing.T) {
 	c := NewClient("https://example.com/")
 	if c.baseURL != "https://example.com" {
