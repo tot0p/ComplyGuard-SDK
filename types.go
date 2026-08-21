@@ -35,9 +35,21 @@ type LoginResponse struct {
 
 // HeartbeatRequest is the body of an authenticated status ping.
 type HeartbeatRequest struct {
-	Status   string `json:"status"`
-	Hostname string `json:"hostname,omitempty"`
-	Username string `json:"username,omitempty"`
+	Metrics  *HeartbeatMetrics `json:"metrics,omitempty"`
+	Status   string            `json:"status"`
+	Hostname string            `json:"hostname,omitempty"`
+	Username string            `json:"username,omitempty"`
+}
+
+// HeartbeatMetrics is an optional snapshot of the agent's scan-engine
+// counters, cumulative since agent start. Older agents simply omit it.
+type HeartbeatMetrics struct {
+	TasksEnqueued   int64 `json:"tasks_enqueued"`
+	TasksDuplicated int64 `json:"tasks_duplicated"`
+	TasksDropped    int64 `json:"tasks_dropped"`
+	TasksStarted    int64 `json:"tasks_started"`
+	TasksCompleted  int64 `json:"tasks_completed"`
+	TasksFailed     int64 `json:"tasks_failed"`
 }
 
 // HeartbeatResponse confirms the heartbeat was accepted.
