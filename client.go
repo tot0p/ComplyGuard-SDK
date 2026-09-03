@@ -118,8 +118,25 @@ func (c *Client) ReportFinal(ctx context.Context, jobID uint, report *FinalRepor
 	return c.post(ctx, path, report, nil, true)
 }
 
+// InventoryChunkError reports a failed inventory upload: the chunks before
+// Offset were persisted by the backend, items[Offset:] were not. Callers
+// that retry must resend from Offset only, or the backend (which has no
+// inventory dedup) stores duplicates.
+type InventoryChunkError struct {
+	Offset int
+	Err    error
+}
+
+func (e *InventoryChunkError) Error() string {
+	return fmt.Sprintf("agentsdk inventory upload failed at item %d: %v", e.Offset, e.Err)
+}
+
+func (e *InventoryChunkError) Unwrap() error { return e.Err }
+
 // ReportInventoryBatch uploads scanned inventory items, in chunks, to keep
-// request bodies small.
+// request bodies small. An empty list is a no-op (no request is sent). On
+// failure the returned error is an *InventoryChunkError carrying the offset
+// of the first item that was not persisted.
 func (c *Client) ReportInventoryBatch(ctx context.Context, jobID uint, items []InventoryItem) error {
 	path := fmt.Sprintf("/api/v1/agents/scan-jobs/%d/inventory", jobID)
 	for i := 0; i < len(items); i += inventoryChunkSize {
@@ -128,11 +145,15 @@ func (c *Client) ReportInventoryBatch(ctx context.Context, jobID uint, items []I
 			Items []InventoryItem `json:"items"`
 		}{Items: items[i:end]}
 		if err := c.post(ctx, path, body, nil, true); err != nil {
-			return err
+			return &InventoryChunkError{Offset: i, Err: err}
 		}
 	}
 	return nil
 }
+
+// maxResponseBytes caps a single API response read into memory (policies of
+// a large tenant fit comfortably; nothing legitimate approaches it).
+const maxResponseBytes = 16 * 1024 * 1024
 
 var errNoToken = errors.New("agentsdk: no access token, call SetAccessToken first")
 
@@ -178,7 +199,9 @@ func (c *Client) doRequest(req *http.Request, path string, out any) error {
 	}
 	defer resp.Body.Close()
 
-	raw, err := io.ReadAll(resp.Body)
+	// Bounded: the agent runs on end-user workstations and must not buffer
+	// an arbitrarily large (or hostile) response body in memory.
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
 		return fmt.Errorf("agentsdk read body: %w", err)
 	}

@@ -60,7 +60,7 @@ type HeartbeatResponse struct {
 // AgentPolicyRule is a single detection rule inside an AgentPolicy.
 type AgentPolicyRule struct {
 	Name     string  `json:"name"`
-	Type     string  `json:"type"`              // "builtin" or "regex"
+	Type     string  `json:"type"`              // "builtin", "regex" or "lua" (library rules are flattened in)
 	Pattern  *string `json:"pattern,omitempty"` // set for regex rules
 	Severity string  `json:"severity"`
 }
@@ -133,7 +133,7 @@ type AlertItem struct {
 
 // FinalReport is sent by the agent at the end of a scan.
 type FinalReport struct {
-	Status       string      `json:"status"` // "completed" or "failed"
+	Status       string      `json:"status"` // "completed", "failed" or "cancelled" (agent stopped mid-scan)
 	ScannedFiles int         `json:"scanned_files"`
 	AlertsCount  int         `json:"alerts_count"`
 	DurationMs   int64       `json:"duration_ms"`

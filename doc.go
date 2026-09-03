@@ -4,7 +4,9 @@
 // # Agent lifecycle
 //
 //  1. First startup: call Register with the organisation enrollment key.
-//     Store the returned AgentID, DeviceSecret and RefreshToken securely.
+//     Store the returned AgentID and DeviceSecret securely (RefreshToken is
+// returned for forward compatibility: the API currently renews through a new
+// /agents/login, there is no agent refresh endpoint).
 //     The AccessToken is usable right away and lasts one hour.
 //
 //  2. Later startups: call Login with the stored AgentID and DeviceSecret.
