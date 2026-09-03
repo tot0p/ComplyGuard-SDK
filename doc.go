@@ -4,18 +4,14 @@
 // # Agent lifecycle
 //
 //  1. First startup: call Register with the organisation enrollment key.
-//     Store the returned AgentID and DeviceSecret securely (RefreshToken is
-//
-// returned for forward compatibility: the API currently renews through a new
-// /agents/login, there is no agent refresh endpoint).
-//
-//	   The AccessToken is usable right away and lasts one hour.
-//
-//	2. Later startups: call Login with the stored AgentID and DeviceSecret.
-//	   It returns a fresh AccessToken and a rotated RefreshToken.
-//
-//	3. While running: call Heartbeat periodically (60s is a reasonable
-//	   interval). When it fails with a 401 APIError, call Login again.
+//     Store the returned AgentID and DeviceSecret securely. RefreshToken is
+//     returned for forward compatibility: the API currently renews through a
+//     new /agents/login, there is no agent refresh endpoint. The AccessToken
+//     is usable right away and lasts one hour.
+//  2. Later startups: call Login with the stored AgentID and DeviceSecret.
+//     It returns a fresh AccessToken and a rotated RefreshToken.
+//  3. While running: call Heartbeat periodically (60s is a reasonable
+//     interval). When it fails with a 401 APIError, call Login again.
 //
 // # Example
 //

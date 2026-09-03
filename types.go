@@ -162,6 +162,8 @@ type APIError struct {
 	Message    string
 }
 
+// Error implements the error interface; it returns the backend's message only,
+// callers switch on StatusCode for the HTTP status.
 func (e *APIError) Error() string {
 	return e.Message
 }

@@ -19,7 +19,12 @@ const (
 )
 
 // Client is an HTTP client for the ComplyGuard agent API.
-// It is safe for concurrent use.
+//
+// A Client is safe for concurrent use by multiple goroutines: the access token
+// is guarded by a mutex and the underlying http.Client is itself concurrent.
+// Every request is bounded both by the ctx passed to the method and by a fixed
+// 30 second transport timeout, whichever ends first. A Client holds no
+// resources that need closing.
 type Client struct {
 	baseURL    string
 	httpClient *http.Client
@@ -45,7 +50,8 @@ func (c *Client) SetAccessToken(token string) {
 	c.mu.Unlock()
 }
 
-func (c *Client) getAccessToken() string {
+// token returns the current bearer token, or "" when none was set.
+func (c *Client) token() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.accessToken
@@ -127,10 +133,13 @@ type InventoryChunkError struct {
 	Err    error
 }
 
+// Error implements the error interface.
 func (e *InventoryChunkError) Error() string {
 	return fmt.Sprintf("agentsdk inventory upload failed at item %d: %v", e.Offset, e.Err)
 }
 
+// Unwrap returns the underlying transport or API error so that errors.Is and
+// errors.As see through the chunk error.
 func (e *InventoryChunkError) Unwrap() error { return e.Err }
 
 // ReportInventoryBatch uploads scanned inventory items, in chunks, to keep
@@ -158,7 +167,7 @@ const maxResponseBytes = 16 * 1024 * 1024
 var errNoToken = errors.New("agentsdk: no access token, call SetAccessToken first")
 
 func (c *Client) get(ctx context.Context, path string, out any) error {
-	tok := c.getAccessToken()
+	tok := c.token()
 	if tok == "" {
 		return errNoToken
 	}
@@ -181,7 +190,7 @@ func (c *Client) post(ctx context.Context, path string, body, out any, withAuth 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if withAuth {
-		tok := c.getAccessToken()
+		tok := c.token()
 		if tok == "" {
 			return errNoToken
 		}
@@ -207,15 +216,7 @@ func (c *Client) doRequest(req *http.Request, path string, out any) error {
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var envelope struct {
-			Error string `json:"error"`
-		}
-		_ = json.Unmarshal(raw, &envelope)
-		msg := envelope.Error
-		if msg == "" {
-			msg = http.StatusText(resp.StatusCode)
-		}
-		return &APIError{StatusCode: resp.StatusCode, Message: msg}
+		return &APIError{StatusCode: resp.StatusCode, Message: errorMessage(resp.StatusCode, raw)}
 	}
 
 	if out != nil && len(raw) > 0 {
@@ -224,4 +225,17 @@ func (c *Client) doRequest(req *http.Request, path string, out any) error {
 		}
 	}
 	return nil
+}
+
+// errorMessage extracts the backend's {"error": "..."} message from a non-2xx
+// body. A body that is not such an envelope (a proxy's HTML page, an empty
+// body) falls back to the standard status text.
+func errorMessage(status int, raw []byte) string {
+	var envelope struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || envelope.Error == "" {
+		return http.StatusText(status)
+	}
+	return envelope.Error
 }
